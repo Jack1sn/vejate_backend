@@ -2,6 +2,7 @@ package com.vejate.vejate_backend.controller;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
@@ -51,8 +52,8 @@ public class UsuarioController {
     // 💰 ADICIONAR SALDO
     @PutMapping("/{id}/saldo")
     public UsuarioResponseDTO adicionarSaldo(
-            @PathVariable String id,
-            @RequestParam BigDecimal valor) {
+            @PathVariable UUID id,
+            @RequestBody BigDecimal valor) {
 
         return service.adicionarSaldo(id, valor);
     }

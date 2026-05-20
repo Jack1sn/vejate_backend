@@ -10,9 +10,10 @@ import java.util.stream.Collectors;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 
-import jakarta.servlet.http.HttpServletRequest;
+//import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.StaleObjectStateException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -131,7 +132,7 @@ public class RecargaService {
 
     recarga.setComprovante(dto.getComprovante());
     recarga.setObservacao(dto.getObservacao());
-    
+
     recarga.setIp(ip);
     recarga.setUserAgent(userAgent);
 
@@ -280,7 +281,7 @@ public RecargaResponseDTO alterarStatus(Long id, StatusRecarga novoStatus) {
     if (novoStatus == StatusRecarga.APROVADO &&
         antigoStatus != StatusRecarga.APROVADO) {
 
-        usuario.setSaldo(usuario.getSaldo().add(valor));
+        usuario.setSaldo(usuario.getSaldo().subtract(valor));
         usuarioRepository.save(usuario);
 
         log.info("RECARGA APROVADA via admin: {}", usuario.getEmail());
@@ -290,7 +291,7 @@ public RecargaResponseDTO alterarStatus(Long id, StatusRecarga novoStatus) {
     if (antigoStatus == StatusRecarga.APROVADO &&
         novoStatus != StatusRecarga.APROVADO) {
 
-        usuario.setSaldo(usuario.getSaldo().subtract(valor));
+        usuario.setSaldo(usuario.getSaldo().add(valor));
         usuarioRepository.save(usuario);
 
         log.warn("SALDO REVERSO por mudança de status: {}", usuario.getEmail());
@@ -305,6 +306,43 @@ public RecargaResponseDTO alterarStatus(Long id, StatusRecarga novoStatus) {
     return mapper.toDTO(recargaRepository.save(recarga));
 
 
+}
+@Transactional
+@PreAuthorize("hasRole('ADMIN')")
+public RecargaResponseDTO atualizarChequeo(Long id, boolean chequeo) {
+
+    Recarga recarga = recargaRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Recarga não encontrada"));
+
+    // =========================
+    // NADA MUDOU
+    // =========================
+    if (recarga.isChequeo() == chequeo) {
+        return mapper.toDTO(recarga);
+    }
+
+    // =========================
+    // ATUALIZAÇÃO PRINCIPAL
+    // =========================
+    recarga.setChequeo(chequeo);
+
+    // =========================
+    // AUDITORIA (IMPORTANTE)
+    // =========================
+    String adminEmail = SecurityContextHolder.getContext()
+            .getAuthentication()
+            .getName();
+
+    if (chequeo) {
+        log.info("✔ Recarga {} marcada como CHECADA por {}", recarga.getId(), adminEmail);
+    } else {
+        log.info("✖ Recarga {} desmarcada por {}", recarga.getId(), adminEmail);
+    }
+
+    // =========================
+    // SALVA
+    // =========================
+    return mapper.toDTO(recargaRepository.save(recarga));
 }
 
 

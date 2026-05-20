@@ -52,4 +52,6 @@ public class RecargaResponseDTO {
     // EXTRA (opcional auditoria)
     // =========================
     private String comprovante;
+
+    private Boolean chequeo;
 }

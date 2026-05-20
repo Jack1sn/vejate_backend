@@ -72,9 +72,10 @@ public class SecurityConfig {
                 
 
                 // 🔐 recarga exige login
-                  .requestMatchers("/api/recarga**").authenticated()
+                  .requestMatchers("/api/recarga").authenticated()
                .requestMatchers("/api/recarga/**").authenticated()//.hasAnyRole("ADMIN", "CLIENTE")
 
+                .requestMatchers(HttpMethod.PUT, "/api/usuarios/id/saldo").hasRole("ADMIN")
                // 🔓 OPTIONS (CORS preflight)
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 // 🔐 tudo o resto protegido

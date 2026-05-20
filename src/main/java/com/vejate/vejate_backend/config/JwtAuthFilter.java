@@ -10,6 +10,8 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.vejate.vejate_backend.entity.Usuario;
+import com.vejate.vejate_backend.repository.UsuarioRepository;
 import com.vejate.vejate_backend.services.JwtService;
 
 import jakarta.servlet.FilterChain;
@@ -22,72 +24,95 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
+    private final UsuarioRepository usuarioRepository;
 
-    public JwtAuthFilter(JwtService jwtService,
-                         UserDetailsService userDetailsService) {
+    public JwtAuthFilter(
+            JwtService jwtService,
+            UserDetailsService userDetailsService,
+            UsuarioRepository usuarioRepository) {
+
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
+        this.usuarioRepository = usuarioRepository;
     }
 
-   @Override
-protected void doFilterInternal(
-        HttpServletRequest request,
-        HttpServletResponse response,
-        FilterChain filterChain)
-        throws ServletException, IOException {
+    @Override
+    protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain)
+            throws ServletException, IOException {
 
-    String path = request.getServletPath();
+        String path = request.getServletPath();
 
-    // libera auth
-    if (path.startsWith("/api/auth/")) {
-        filterChain.doFilter(request, response);
-        return;
-    }
-
-    String authHeader = request.getHeader("Authorization");
-
-    if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-        filterChain.doFilter(request, response);
-        return;
-    }
-
-    String token = authHeader.substring(7);
-
-    try {
-        String email = jwtService.extractUsername(token);
-
-        if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-
-            UserDetails userDetails = userDetailsService.loadUserByUsername(email);
-
-            if (jwtService.isTokenValid(token, userDetails)) {
-
-                UsernamePasswordAuthenticationToken authToken =
-                        new UsernamePasswordAuthenticationToken(
-                                userDetails,
-                                null,
-                                userDetails.getAuthorities()
-                        );
-
-                authToken.setDetails(
-                        new WebAuthenticationDetailsSource().buildDetails(request)
-                );
-
-                SecurityContextHolder.getContext().setAuthentication(authToken);
-
-                System.out.println("✅ JWT OK: " + email);
-
-            } else {
-                System.out.println("❌ TOKEN INVÁLIDO");
-                SecurityContextHolder.clearContext();
-            }
+        // libera auth
+        if (path.startsWith("/api/auth/")) {
+            filterChain.doFilter(request, response);
+            return;
         }
 
-    } catch (Exception e) {
-        SecurityContextHolder.clearContext();
-        System.out.println("❌ JWT ERROR: " + e.getMessage());
-    }
+        String authHeader = request.getHeader("Authorization");
 
-    filterChain.doFilter(request, response);
-}
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        String token = authHeader.substring(7);
+
+        try {
+            String email = jwtService.extractUsername(token);
+
+            if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+
+                UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+
+                // 🔥 BUSCA USUÁRIO NO BANCO
+                Usuario usuario = usuarioRepository.findByEmail(email).orElse(null);
+
+                if (usuario == null) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    return;
+                }
+
+                // 🔥 BLOQUEIO DE OUTRO DISPOSITIVO
+                if (usuario.getCurrentToken() != null &&
+                        !usuario.getCurrentToken().equals(token)) {
+
+                    System.out.println("🚫 LOGIN BLOQUEADO (OUTRO DISPOSITIVO)");
+                   response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    return;
+                }
+
+                // valida assinatura + expiração
+                if (jwtService.isTokenValid(token, userDetails)) {
+
+                    UsernamePasswordAuthenticationToken authToken =
+                            new UsernamePasswordAuthenticationToken(
+                                    userDetails,
+                                    null,
+                                    userDetails.getAuthorities()
+                            );
+
+                    authToken.setDetails(
+                            new WebAuthenticationDetailsSource().buildDetails(request)
+                    );
+
+                    SecurityContextHolder.getContext().setAuthentication(authToken);
+
+                    System.out.println("✅ JWT OK: " + email);
+
+                } else {
+                    System.out.println("❌ TOKEN INVÁLIDO");
+                    SecurityContextHolder.clearContext();
+                }
+            }
+
+        } catch (Exception e) {
+            SecurityContextHolder.clearContext();
+            System.out.println("❌ JWT ERROR: " + e.getMessage());
+        }
+
+        filterChain.doFilter(request, response);
+    }
 }

@@ -187,4 +187,14 @@ public class Recarga {
     public void setObservacao(String observacao) {
         this.observacao = observacao;
     }
+     @Column(nullable = false)
+    private boolean chequeo = false;
+    public boolean isChequeo() {
+    return chequeo;
+}
+
+public void setChequeo(boolean chequeo) {
+    this.chequeo = chequeo;
+}
+   
 }

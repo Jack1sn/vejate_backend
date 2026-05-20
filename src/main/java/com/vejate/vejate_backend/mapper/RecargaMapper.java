@@ -18,15 +18,21 @@ public class RecargaMapper {
 
         Recarga r = new Recarga();
 
+        // =========================
+        // CAMPOS BÁSICOS
+        // =========================
         r.setValor(dto.getValor());
         r.setMoeda(dto.getMoeda());
         r.setOrigem(dto.getOrigem());
         r.setComprovante(dto.getComprovante());
         r.setNumero(dto.getNumero());
-
-        // ✅ campos que estavam faltando
         r.setObservacao(dto.getObservacao());
         r.setTipo(dto.getTipo());
+
+        // =========================
+        // CHEQUEO (ADMIN) → sempre false na criação
+        // =========================
+        r.setChequeo(false);
 
         return r;
     }
@@ -40,29 +46,35 @@ public class RecargaMapper {
 
         RecargaResponseDTO dto = new RecargaResponseDTO();
 
-        // ✅ ID (String recomendado no entity)
+        // =========================
+        // IDENTIFICADORES
+        // =========================
         dto.setId(r.getId());
-
-        // ✅ SNAPSHOT (CORRETO)
         dto.setEmail(r.getEmail());
         dto.setNome(r.getNome());
 
-        // saldo vem do usuário atual (ok)
+        // =========================
+        // SALDO DO USUÁRIO
+        // =========================
         if (r.getUsuario() != null) {
             dto.setSaldo(r.getUsuario().getSaldo());
         }
 
+        // =========================
+        // DADOS DA RECARGA
+        // =========================
         dto.setValor(r.getValor());
         dto.setNumero(r.getNumero());
         dto.setStatus(r.getStatus());
-       // dto.setStatus(r.getStatus() != null ? r.getStatus().name() : null);
         dto.setTipo(r.getTipo() != null ? r.getTipo().name() : null);
-
-        
         dto.setOrigem(r.getOrigem());
-
         dto.setData(r.getData());
         dto.setDataProcessamento(r.getDataProcessamento());
+
+        // =========================
+        // CHEQUEO
+        // =========================
+        dto.setChequeo(r.isChequeo());
 
         return dto;
     }

@@ -45,4 +45,7 @@ public class Usuario {
     @Version
     @Column(nullable = false)
     private Long version = 0L;
+  
+    @Column(length = 512)
+    private String currentToken;
 }

@@ -60,6 +60,9 @@ public class AuthController {
         // 🔐 GERA TOKEN
         String token = jwtService.generateToken(userDetails);
 
+         user.setCurrentToken(token);
+        repo.save(user);
+
         // 📦 RETORNA TOKEN + USUÁRIO
         return ResponseEntity.ok(
                 new AuthResponse(token, mapper.toDTO(user))

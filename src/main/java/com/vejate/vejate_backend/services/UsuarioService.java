@@ -8,6 +8,8 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +22,7 @@ import com.vejate.vejate_backend.entity.Role;
 import com.vejate.vejate_backend.entity.Usuario;
 import com.vejate.vejate_backend.mapper.UsuarioMapper;
 import com.vejate.vejate_backend.repository.UsuarioRepository;
+import com.vejate.vejate_backend.services.JwtService;
 
 @Service
 public class UsuarioService {
@@ -27,14 +30,18 @@ public class UsuarioService {
     private final UsuarioRepository repository;
     private final UsuarioMapper mapper;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
     public UsuarioService(
             UsuarioRepository repository,
             UsuarioMapper mapper,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService) {
+
         this.repository = repository;
         this.mapper = mapper;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
     }
 
     // =========================
@@ -60,7 +67,7 @@ public class UsuarioService {
     }
 
     // =========================
-    // 🔐 LOGIN
+    // 🔐 LOGIN (COM BLOQUEIO DE 1 DISPOSITIVO)
     // =========================
     public UsuarioResponseDTO login(LoginRequest request) {
 
@@ -76,6 +83,19 @@ public class UsuarioService {
                     "Senha inválida"
             );
         }
+
+        // 🔥 cria UserDetails para gerar JWT
+        UserDetails userDetails = User
+                .withUsername(usuario.getEmail())
+                .password(usuario.getSenha())
+                .authorities("ROLE_" + usuario.getRole().name())
+                .build();
+
+        String token = jwtService.generateToken(userDetails);
+
+        // 🔥 BLOQUEIO REAL DE 2 DISPOSITIVOS
+        usuario.setCurrentToken(token);
+        repository.save(usuario);
 
         return mapper.toDTO(usuario);
     }
@@ -146,14 +166,14 @@ public class UsuarioService {
     }
 
     // =========================
-    // 💰 ADICIONAR SALDO (SEGURO COM LOCK)
+    // 💰 ADICIONAR SALDO
     // =========================
     @Transactional
-    public UsuarioResponseDTO adicionarSaldo(String email, BigDecimal valor) {
+    public UsuarioResponseDTO adicionarSaldo(UUID id, BigDecimal valor) {
 
         validarValor(valor);
 
-        Usuario usuario = repository.lockByEmail(email)
+        Usuario usuario = repository.lockById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Usuário não encontrado"
@@ -167,7 +187,7 @@ public class UsuarioService {
     }
 
     // =========================
-    // 💸 REMOVER SALDO (DÉBITO SEGURO)
+    // 💸 REMOVER SALDO
     // =========================
     @Transactional
     public UsuarioResponseDTO debitarSaldo(String email, BigDecimal valor) {
@@ -188,10 +208,11 @@ public class UsuarioService {
                     "Saldo insuficiente"
             );
         }
+        usuario.setSaldo(usuario.getSaldo().add(valor));
 
-        usuario.setSaldo(usuario.getSaldo().subtract(valor));
+                repository.flush();
 
-        return mapper.toDTO(repository.save(usuario));
+        return mapper.toDTO(usuario);
     }
 
     // =========================
